@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "CV Tailor",
+  "version": "1.0.0",
+  "description": "Scrapes the job posting on the current tab and tailors your resume to it via a local backend + Claude API.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Tailor my CV to this job"
+  },
+  "permissions": ["storage", "activeTab", "scripting", "downloads"],
+  "host_permissions": [
+    "http://localhost:8787/*",
+    "http://127.0.0.1:8787/*"
+  ]
+}

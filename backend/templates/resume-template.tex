@@ -1,0 +1,80 @@
+% ATS-friendly resume template.
+% Layout approach inspired by the community LaTeX resume templates commonly
+% used for this purpose (e.g. the one bundled with NullSpace-BitCradle's
+% ats-resume-agent, itself based on Michael Lustfield's CC-BY-4.0 template).
+% This version is written from scratch to avoid a fontawesome dependency so
+% it compiles with a base texlive-latex-extra install.
+%
+% DO NOT put icons/images in the header -- plain text parses more reliably
+% in Applicant Tracking Systems.
+%
+% Claude fills in the placeholders and the CONTENT sections below. The
+% preamble (macros / package list) should be left as-is.
+
+\documentclass[10.5pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{charter}
+\usepackage[margin=0.65in]{geometry}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{ragged2e}
+
+\pdfgentounicode=1 % keep text machine-readable for ATS parsers
+
+\definecolor{accent}{HTML}{0e6e55}
+
+\hypersetup{colorlinks=true, urlcolor=accent, linkcolor=accent}
+
+\titleformat{\section}
+  {\large\bfseries\color{accent}}{}{0em}{}[\titlerule]
+\titlespacing*{\section}{0pt}{10pt}{6pt}
+
+\setlist[itemize]{leftmargin=1.1em, itemsep=1pt, topsep=2pt, parsep=0pt}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+% ---- Reusable content macros ----
+\newcommand{\cvheader}[2]{%
+  \begin{center}
+    {\Huge\bfseries #1}\\[4pt]
+    {\small #2}
+  \end{center}
+}
+
+\newcommand{\cvsubheading}[4]{%
+  % #1 = Title/Role   #2 = Dates   #3 = Org/Location   #4 = (unused, kept for spacing)
+  \textbf{#1} \hfill \textit{#2}\\
+  \textit{#3}\\[2pt]
+}
+
+% ---- DOCUMENT ----
+\begin{document}
+
+% Example structure Claude should follow (replace all content):
+%
+% \cvheader{FULL NAME}{email · phone · city, state · linkedin.com/in/xxx · github.com/xxx}
+%
+% \section*{Summary}
+% One tailored paragraph.
+%
+% \section*{Skills}
+% \textbf{Category:} skill, skill, skill \\
+% \textbf{Category:} skill, skill, skill
+%
+% \section*{Experience}
+% \cvsubheading{Job Title}{Mon YYYY -- Mon YYYY}{Company, City, State}{}
+% \begin{itemize}
+%   \item Bullet with a real, sourced achievement.
+% \end{itemize}
+%
+% \section*{Education}
+% \cvsubheading{Degree}{Year}{School, City, State}{}
+%
+% {{RESUME_BODY}}
+
+\end{document}
