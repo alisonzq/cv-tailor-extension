@@ -1,0 +1,52 @@
+% ATS-friendly cover letter template.
+% Same visual language as resume-template.tex (charter font, accent color)
+% but no fontawesome dependency, so it compiles with a base texlive install.
+%
+% Claude fills in the placeholders / CONTENT below. The preamble should be
+% left as-is.
+
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{charter}
+\usepackage[margin=1in]{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{ragged2e}
+
+\pdfgentounicode=1 % keep text machine-readable for ATS parsers
+
+\definecolor{accent}{HTML}{0e6e55}
+\hypersetup{colorlinks=true, urlcolor=accent, linkcolor=accent}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{10pt}
+
+\begin{document}
+
+% Example structure Claude should follow (replace all content):
+%
+% {\Large\bfseries Full Name}\\
+% email · phone · city, state · linkedin.com/in/xxx
+%
+% \vspace{8pt}
+% Month DD, YYYY
+%
+% \vspace{8pt}
+% Dear Hiring Manager, \emph{(use a named contact only if the job description gives one)}
+%
+% Opening paragraph: who you are, the role/company you're applying to, and a one-line hook tying your background to the role.
+%
+% Middle paragraph(s) (1-2): specific, real experience/achievements from the Master Resume that map to the job description's top requirements.
+%
+% Closing paragraph: enthusiasm for the role, availability, thank-you, call to action.
+%
+% \vspace{8pt}
+% Sincerely, \\
+% Full Name
+%
+% {{COVER_LETTER_BODY}}
+
+\end{document}

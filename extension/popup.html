@@ -93,6 +93,21 @@
       border: 1px solid #ccc;
       border-radius: 4px;
     }
+    .checkbox-row {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+    }
+    .checkbox-label {
+      display: flex !important;
+      align-items: center;
+      gap: 6px;
+      font-weight: 400 !important;
+      margin: 0 !important;
+      cursor: pointer;
+    }
+    #coverLetterResult { height: 140px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    #coverLetterSection { display: none; }
   </style>
 </head>
 <body>
@@ -116,6 +131,10 @@
   <div class="hint">Checks the job posting against your resume and asks about anything missing, so real experience that's just not on your generic CV still gets used — nothing is invented.</div>
   <div id="gapsContainer"></div>
 
+  <div class="row checkbox-row">
+    <label class="checkbox-label"><input type="checkbox" id="coverLetterCheckbox" /> Also generate a cover letter</label>
+  </div>
+
   <div class="row">
     <button id="tailorBtn">Tailor CV</button>
   </div>
@@ -127,6 +146,15 @@
   <div class="row">
     <button id="copyBtn" class="secondary" disabled>Copy</button>
     <button id="downloadTexBtn" class="secondary" disabled>Download .tex</button>
+  </div>
+
+  <div id="coverLetterSection">
+    <label for="coverLetterResult">Tailored cover letter (.tex) — compile with pdflatex or Overleaf</label>
+    <textarea id="coverLetterResult" placeholder="Tailored cover letter .tex source will appear here." readonly></textarea>
+    <div class="row">
+      <button id="copyCoverLetterBtn" class="secondary" disabled>Copy</button>
+      <button id="downloadCoverLetterBtn" class="secondary" disabled>Download .tex</button>
+    </div>
   </div>
 
   <script src="popup.js"></script>

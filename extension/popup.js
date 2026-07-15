@@ -11,6 +11,11 @@ const gapsContainer = document.getElementById('gapsContainer');
 const tailorBtn = document.getElementById('tailorBtn');
 const copyBtn = document.getElementById('copyBtn');
 const downloadTexBtn = document.getElementById('downloadTexBtn');
+const coverLetterCheckbox = document.getElementById('coverLetterCheckbox');
+const coverLetterSection = document.getElementById('coverLetterSection');
+const coverLetterResultEl = document.getElementById('coverLetterResult');
+const copyCoverLetterBtn = document.getElementById('copyCoverLetterBtn');
+const downloadCoverLetterBtn = document.getElementById('downloadCoverLetterBtn');
 
 // Populated by "Find skill gaps": [{ skill, context, inputEl }]
 let currentGaps = [];
@@ -138,28 +143,63 @@ tailorBtn.addEventListener('click', async () => {
   if (!jobDescription) return setStatus('Add a job description (scrape or paste) first.', true);
 
   const gapAnswers = currentGaps.map((g) => ({ skill: g.skill, details: g.inputEl.value }));
+  const wantsCoverLetter = coverLetterCheckbox.checked;
 
   tailorBtn.disabled = true;
   copyBtn.disabled = true;
   downloadTexBtn.disabled = true;
   resultEl.value = '';
-  setStatus('Tailoring resume (calling Claude)... this can take ~20-40s.');
+  coverLetterSection.style.display = wantsCoverLetter ? 'block' : 'none';
+  copyCoverLetterBtn.disabled = true;
+  downloadCoverLetterBtn.disabled = true;
+  coverLetterResultEl.value = '';
+  setStatus(
+    wantsCoverLetter
+      ? 'Tailoring resume + writing cover letter (calling Claude)... this can take ~30-60s.'
+      : 'Tailoring resume (calling Claude)... this can take ~20-40s.'
+  );
   try {
-    const res = await fetch(`${BACKEND_URL}/tailor`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ masterResume, jobDescription, gapAnswers }),
-    });
+    const payload = { masterResume, jobDescription, gapAnswers };
 
-    if (!res.ok) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(errBody.error || `Backend error (${res.status})`);
+    const requests = [
+      fetch(`${BACKEND_URL}/tailor`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+    ];
+    if (wantsCoverLetter) {
+      requests.push(
+        fetch(`${BACKEND_URL}/cover-letter`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+      );
     }
 
-    const tex = await res.text();
+    const [resumeRes, coverLetterRes] = await Promise.all(requests);
+
+    if (!resumeRes.ok) {
+      const errBody = await resumeRes.json().catch(() => ({}));
+      throw new Error(`Resume: ${errBody.error || `Backend error (${resumeRes.status})`}`);
+    }
+    const tex = await resumeRes.text();
     resultEl.value = tex;
     copyBtn.disabled = false;
     downloadTexBtn.disabled = false;
+
+    if (wantsCoverLetter) {
+      if (!coverLetterRes.ok) {
+        const errBody = await coverLetterRes.json().catch(() => ({}));
+        throw new Error(`Cover letter: ${errBody.error || `Backend error (${coverLetterRes.status})`}`);
+      }
+      const coverLetterTex = await coverLetterRes.text();
+      coverLetterResultEl.value = coverLetterTex;
+      copyCoverLetterBtn.disabled = false;
+      downloadCoverLetterBtn.disabled = false;
+    }
+
     setStatus('Done. Compile the .tex with pdflatex or on Overleaf.');
   } catch (err) {
     setStatus(
@@ -186,6 +226,26 @@ downloadTexBtn.addEventListener('click', async () => {
   await chrome.downloads.download({
     url,
     filename: 'tailored-resume.tex',
+    saveAs: true,
+  });
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+});
+
+copyCoverLetterBtn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(coverLetterResultEl.value);
+    setStatus('Cover letter copied to clipboard.');
+  } catch (err) {
+    setStatus(`Copy failed: ${err.message}`, true);
+  }
+});
+
+downloadCoverLetterBtn.addEventListener('click', async () => {
+  const blob = new Blob([coverLetterResultEl.value], { type: 'text/x-tex' });
+  const url = URL.createObjectURL(blob);
+  await chrome.downloads.download({
+    url,
+    filename: 'cover-letter.tex',
     saveAs: true,
   });
   setTimeout(() => URL.revokeObjectURL(url), 60000);

@@ -3,22 +3,27 @@
 // Runs locally on your machine. Receives your master resume (your own LaTeX
 // source) + a job description scraped by the browser extension.
 //
-// Two-step flow:
-//   1. POST /gaps    — diffs the JD against your resume, returns skills/
-//                       requirements the resume doesn't clearly cover, so you
-//                       can confirm which ones you actually have (and where).
-//   2. POST /tailor   — tailors the content to that job (keyword-first
-//                       selection, zero fabrication: only facts from the
-//                       Master Resume or your confirmed gap answers may
-//                       appear), and returns the tailored .tex source as
-//                       plain text. You compile it to PDF yourself (Overleaf,
-//                       or `pdflatex` locally) — this backend has no LaTeX
-//                       dependency.
+// Flow:
+//   1. POST /gaps         — diffs the JD against your resume, returns skills/
+//                            requirements the resume doesn't clearly cover, so
+//                            you can confirm which ones you actually have
+//                            (and where).
+//   2. POST /tailor       — tailors the resume content to that job
+//                            (keyword-first selection, zero fabrication: only
+//                            facts from the Master Resume or your confirmed
+//                            gap answers may appear), and returns the
+//                            tailored .tex source as plain text.
+//   3. POST /cover-letter — (optional) generates a matching cover letter from
+//                            the same sources, using a fixed letter template.
+// You compile the returned .tex to PDF yourself (Overleaf, or `pdflatex`
+// locally) — this backend has no LaTeX dependency.
 
 require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
 
 const app = express();
 app.use(cors()); // extension origin (chrome-extension://...) needs this
@@ -27,6 +32,8 @@ app.use(express.json({ limit: '5mb' }));
 const PORT = process.env.PORT || 8787;
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5';
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+
+const COVER_LETTER_TEMPLATE_PATH = path.join(__dirname, 'templates', 'cover-letter-template.tex');
 
 async function anthropicMessage({ system, userMessage, maxTokens }) {
   if (!ANTHROPIC_API_KEY) {
@@ -172,6 +179,48 @@ async function callClaudeForTailor(masterResume, jobDescription, gapAnswers) {
 }
 
 // ---------------------------------------------------------------------------
+// Cover letter
+// ---------------------------------------------------------------------------
+
+function buildCoverLetterSystemPrompt(template) {
+  return `You are a cover-letter-writing assistant. You write LaTeX cover letters.
+
+HARD RULES (do not break these):
+1. ZERO FABRICATION. Every fact, achievement, and detail in the letter must come from ONE of exactly two sources: (a) the candidate's Master Resume LaTeX source, or (b) the "ADDITIONAL CONFIRMED EXPERIENCE" block if the user provided one. Never invent employers, titles, metrics, or achievements. If something isn't in either source, leave it out.
+2. Do not fabricate a name, contact info, or company detail. Pull the company/role name from the job description; pull the candidate's name/contact info from the Master Resume.
+3. Keep the preamble (everything before \\begin{document}) EXACTLY as given in the template below — do not add or remove packages.
+4. Inside \\begin{document}...\\end{document}, replace the example/comment content with a real, tailored cover letter using the candidate's actual details.
+5. Address "Dear Hiring Manager," unless the job description names a specific contact person.
+6. Structure: short opening paragraph (who you are + the role/company + one hook), 1-2 middle paragraphs connecting specific real experience to the job description's top requirements, and a brief closing paragraph. Keep it to roughly 250-400 words total — concise, not padded, no generic filler ("I am a hard worker who...").
+7. Professional, genuine tone. No clichés, no over-the-top enthusiasm, no invented passion for the company beyond what's reasonable to state generically.
+8. Escape LaTeX special characters (%, &, #, _, $, etc.) in any text.
+9. Output ONLY a complete, valid LaTeX document that pdflatex/Overleaf can compile as-is — no markdown code fences, no commentary before or after, no explanations. Start with "\\documentclass" and end with "\\end{document}".
+
+TEMPLATE (preamble must be preserved verbatim; body is an example to replace):
+---
+${template}
+---
+
+Return only the final .tex source, starting with "\\documentclass" and ending with "\\end{document}". Nothing else.`;
+}
+
+async function callClaudeForCoverLetter(masterResume, jobDescription, gapAnswers) {
+  const template = fs.readFileSync(COVER_LETTER_TEMPLATE_PATH, 'utf8');
+  const system = buildCoverLetterSystemPrompt(template);
+  const confirmedExtras = formatGapAnswers(gapAnswers);
+
+  const userMessage =
+    `MASTER RESUME — the candidate's LaTeX resume source, the source of truth for their name, contact info, and experience:\n---\n${masterResume}\n---\n\n` +
+    (confirmedExtras
+      ? `ADDITIONAL CONFIRMED EXPERIENCE — provided directly by the candidate, not present in the Master Resume text, but true and explicitly confirmed by them. Treat this with the same trust as the Master Resume and use where relevant:\n---\n${confirmedExtras}\n---\n\n`
+      : '') +
+    `JOB DESCRIPTION TO WRITE THE COVER LETTER FOR:\n---\n${jobDescription}\n---\n\nProduce the tailored LaTeX cover letter now.`;
+
+  const text = await anthropicMessage({ system, userMessage, maxTokens: 4096 });
+  return extractLatex(text);
+}
+
+// ---------------------------------------------------------------------------
 // Routes
 // ---------------------------------------------------------------------------
 
@@ -201,6 +250,22 @@ app.post('/tailor', async (req, res) => {
     }
 
     const texSource = await callClaudeForTailor(masterResume, jobDescription, gapAnswers);
+    res.setHeader('Content-Type', 'text/x-tex; charset=utf-8');
+    res.send(texSource);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message || String(err) });
+  }
+});
+
+app.post('/cover-letter', async (req, res) => {
+  try {
+    const { masterResume, jobDescription, gapAnswers } = req.body || {};
+    if (!masterResume || !jobDescription) {
+      return res.status(400).json({ error: 'masterResume and jobDescription are both required.' });
+    }
+
+    const texSource = await callClaudeForCoverLetter(masterResume, jobDescription, gapAnswers);
     res.setHeader('Content-Type', 'text/x-tex; charset=utf-8');
     res.send(texSource);
   } catch (err) {
